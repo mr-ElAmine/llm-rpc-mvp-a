@@ -1,0 +1,42 @@
+FROM ubuntu:24.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG LLAMA_CPP_REF=0253fb21f595246f54c192fe8332f34173be251b
+ARG LLAMA_BUILD_JOBS=2
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+      bash \
+      ca-certificates \
+      cmake \
+      curl \
+      build-essential \
+      git \
+      libcurl4-openssl-dev \
+      pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/llama.cpp
+
+RUN git clone https://github.com/ggml-org/llama.cpp.git . \
+    && git checkout "${LLAMA_CPP_REF}" \
+    && cmake -S . -B build \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DGGML_RPC=ON \
+      -DGGML_NATIVE=OFF \
+      -DGGML_CUDA=OFF \
+      -DGGML_METAL=OFF \
+      -DGGML_VULKAN=OFF \
+    && cmake --build build --config Release --target llama-server rpc-server -j"${LLAMA_BUILD_JOBS}" \
+    && test -x build/bin/llama-server \
+    && test -x build/bin/rpc-server \
+    && ln -s /opt/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server \
+    && ln -s /opt/llama.cpp/build/bin/rpc-server /usr/local/bin/rpc-server
+
+ENV PATH="/opt/llama.cpp/build/bin:${PATH}"
+
+WORKDIR /workspace
+
+EXPOSE 8080 50052
+
+CMD ["llama-server", "--help"]

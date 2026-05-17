@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-rpc-mvp-a"
+version = "0.1.0"
+description = "Typed Python CLI and Docker Compose MVP for llama.cpp RPC."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+  { name = "llm-rpc-mvp-a contributors" }
+]
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic>=2.7,<3",
+  "rich>=13.7,<15",
+  "typer>=0.12,<1",
+]
+
+[project.scripts]
+llm-rpc-mvp = "llm_rpc_mvp.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["llm_rpc_mvp*"]

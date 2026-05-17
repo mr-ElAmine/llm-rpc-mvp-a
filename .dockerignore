@@ -1,0 +1,14 @@
+.git
+.env
+.DS_Store
+models
+__pycache__
+*.pyc
+*.log
+*.tmp
+*.part
+.local
+.cache
+.venv
+venv
+*.egg-info

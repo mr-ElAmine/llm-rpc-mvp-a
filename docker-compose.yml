@@ -1,0 +1,169 @@
+name: llm-rpc-mvp-a
+
+services:
+  rpc-worker-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+      args:
+        LLAMA_CPP_REF: ${LLAMA_CPP_REF:-0253fb21f595246f54c192fe8332f34173be251b}
+        LLAMA_BUILD_JOBS: ${LLAMA_BUILD_JOBS:-2}
+    image: llm-rpc-mvp-a-llama:local
+    init: true
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        exec rpc-server --host 0.0.0.0 --port 50052 --threads "$$RPC_THREADS"
+    environment:
+      RPC_THREADS: ${RPC_THREADS:-4}
+    expose:
+      - "50052"
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rpc-worker-2:
+    image: llm-rpc-mvp-a-llama:local
+    init: true
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+      args:
+        LLAMA_CPP_REF: ${LLAMA_CPP_REF:-0253fb21f595246f54c192fe8332f34173be251b}
+        LLAMA_BUILD_JOBS: ${LLAMA_BUILD_JOBS:-2}
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        exec rpc-server --host 0.0.0.0 --port 50052 --threads "$$RPC_THREADS"
+    environment:
+      RPC_THREADS: ${RPC_THREADS:-4}
+    expose:
+      - "50052"
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rpc-worker-3:
+    profiles: ["four-workers"]
+    image: llm-rpc-mvp-a-llama:local
+    init: true
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+      args:
+        LLAMA_CPP_REF: ${LLAMA_CPP_REF:-0253fb21f595246f54c192fe8332f34173be251b}
+        LLAMA_BUILD_JOBS: ${LLAMA_BUILD_JOBS:-2}
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        exec rpc-server --host 0.0.0.0 --port 50052 --threads "$$RPC_THREADS"
+    environment:
+      RPC_THREADS: ${RPC_THREADS:-4}
+    expose:
+      - "50052"
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rpc-worker-4:
+    profiles: ["four-workers"]
+    image: llm-rpc-mvp-a-llama:local
+    init: true
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+      args:
+        LLAMA_CPP_REF: ${LLAMA_CPP_REF:-0253fb21f595246f54c192fe8332f34173be251b}
+        LLAMA_BUILD_JOBS: ${LLAMA_BUILD_JOBS:-2}
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        exec rpc-server --host 0.0.0.0 --port 50052 --threads "$$RPC_THREADS"
+    environment:
+      RPC_THREADS: ${RPC_THREADS:-4}
+    expose:
+      - "50052"
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  llama-server:
+    image: llm-rpc-mvp-a-llama:local
+    init: true
+    build:
+      context: .
+      dockerfile: Dockerfile.llama
+      args:
+        LLAMA_CPP_REF: ${LLAMA_CPP_REF:-0253fb21f595246f54c192fe8332f34173be251b}
+        LLAMA_BUILD_JOBS: ${LLAMA_BUILD_JOBS:-2}
+    depends_on:
+      rpc-worker-1:
+        condition: service_healthy
+      rpc-worker-2:
+        condition: service_healthy
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        if [ ! -f "$$MODEL_PATH" ]; then
+          echo "Missing model: $$MODEL_PATH"
+          echo "Place a GGUF in ./models or run: python -m llm_rpc_mvp models download qwen-0.5b"
+          exit 1
+        fi
+
+        args=(
+          llama-server
+          --host 0.0.0.0
+          --port 8080
+          --model "$$MODEL_PATH"
+          --n-gpu-layers "$$N_GPU_LAYERS"
+          --ctx-size "$$CTX_SIZE"
+          --parallel "$$PARALLEL"
+          --threads "$$LLAMA_THREADS"
+        )
+
+        if [ -n "$${RPC_WORKERS:-}" ]; then
+          args+=(--rpc "$$RPC_WORKERS")
+        fi
+
+        if [ -n "$${TENSOR_SPLIT:-}" ]; then
+          args+=(--tensor-split "$$TENSOR_SPLIT")
+        fi
+
+        echo "Starting: $${args[*]}"
+        exec "$${args[@]}"
+    environment:
+      MODEL_PATH: ${MODEL_PATH:-/models/model.gguf}
+      RPC_WORKERS: ${RPC_WORKERS-rpc-worker-1:50052,rpc-worker-2:50052}
+      TENSOR_SPLIT: ${TENSOR_SPLIT:-}
+      N_GPU_LAYERS: ${N_GPU_LAYERS:-999}
+      CTX_SIZE: ${CTX_SIZE:-2048}
+      PARALLEL: ${PARALLEL:-1}
+      LLAMA_THREADS: ${LLAMA_THREADS:-4}
+    volumes:
+      - ./models:/models:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
